@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Melod.ai - Visual Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; text-align: center; }
+        .chart-container { width: 80%; margin: auto; margin-top: 40px; }
+        .bar { background: #4caf50; height: 20px; border-radius: 5px; }
+        .progress-box { width: 50%; margin: 20px auto; text-align: left; }
+    </style>
+</head>
+<body>
+    <h1>🎶 Your Music Taste, Visualized</h1>
+
+    <div class="chart-container">
+        <h2>🍕 Genre Breakdown</h2>
+        <canvas id="genreChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>🎤 Artist Frequency</h2>
+        <canvas id="artistChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>📊 Popularity (Avg)</h2>
+        <div class="progress-box">
+            <strong>Avg Popularity:</strong> {{ mood.avg_popularity }}%
+            <div style="background:#ddd; border-radius:10px;">
+                <div class="bar" style="width:{{ mood.avg_popularity }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <h2>🎵 Top Tracks</h2>
+        <ol>
+            {% for track in tracks[:5] %}
+                <li>{{ track.name }} — <em>{{ track.artist }}</em></li>
+            {% endfor %}
+        </ol>
+    </div>
+
+    <script>
+        new Chart(document.getElementById('genreChart'), {
+            type: 'pie',
+            data: {
+                labels: {{ genre_labels|safe }},
+                datasets: [{
+                    data: {{ genre_values|safe }},
+                    backgroundColor: [
+                        'rgba(255,99,132,0.7)', 'rgba(54,162,235,0.7)',
+                        'rgba(255,206,86,0.7)', 'rgba(75,192,192,0.7)',
+                        'rgba(153,102,255,0.7)', 'rgba(255,159,64,0.7)'
+                    ]
+                }]
+            }
+        });
+
+        new Chart(document.getElementById('artistChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ artist_labels|safe }},
+                datasets: [{
+                    label: 'Frequency',
+                    data: {{ artist_values|safe }},
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
+                }]
+            },
+            options: { indexAxis: 'y' }
+        });
+    </script>
+</body>
+</html>

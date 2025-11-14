@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MelodAI - Your Spotify Insights</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js"></script>
+    <style>
+        :root {
+            --spotify-green: #1DB954;
+            --spotify-black: #191414;
+            --spotify-dark: #121212;
+            --spotify-light-gray: #b3b3b3;
+            --card-bg: rgba(24, 24, 24, 0.8);
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1E1E1E 0%, #2D2D2D 100%);
+            font-family: 'Circular', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .spotify-green {
+            color: var(--spotify-green);
+        }
+        
+        .bg-spotify-green {
+            background-color: var(--spotify-green);
+        }
+        
+        .bg-spotify-black {
+            background-color: var(--spotify-black);
+        }
+        
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .track-item {
+            border-radius: 4px;
+            transition: background-color 0.2s ease;
+        }
+        
+        .track-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .popularity-bar {
+            height: 4px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .popularity-fill {
+            height: 100%;
+            background-color: var(--spotify-green);
+        }
+        
+        .genre-badge {
+            background-color: rgba(29, 185, 84, 0.15);
+            color: var(--spotify-green);
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            white-space: nowrap;
+            display: inline-block;
+            margin: 3px;
+        }
+        
+        .nav-tab {
+            transition: all 0.2s ease;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .nav-tab.active {
+            border-bottom: 2px solid var(--spotify-green);
+            color: white;
+        }
+        
+        .nav-tab:hover:not(.active) {
+            border-bottom: 2px solid rgba(29, 185, 84, 0.3);
+        }
+        
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--spotify-dark);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--spotify-light-gray);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--spotify-green);
+        }
+        
+        /* Pulse animation for accent elements */
+        .pulse-effect {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-10">
+            <div class="flex items-center mb-4 md:mb-0">
+                <i class="fab fa-spotify text-4xl spotify-green mr-3"></i>
+                <h1 class="text-2xl md:text-3xl font-bold">MelodAI<span class="text-sm font-normal ml-2 text-gray-400">Spotify Insights</span></h1>
+            </div>
+            
+            <div id="user-profile" class="flex items-center">
+                <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center mr-3">
+                    <i class="fas fa-user text-gray-300"></i>
+                </div>
+                <div>
+                    <p class="font-medium" id="user-name">Loading...</p>
+                    <p class="text-sm text-gray-400">Premium Member</p>
+                </div>
+                <a href="/logout" class="ml-6 text-sm text-gray-400 hover:text-white">Logout</a>
+            </div>
+        </header>
+        
+        <!-- Dashboard Overview -->
+        <section class="mb-12">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-medium">Popularity Score</h3>
+                        <span class="text-xs text-gray-400">Average</span>
+                    </div>
+                    <div class="flex items-end">
+                        <span id="popularity-score" class="text-4xl font-bold spotify-green">70.8</span>
+                        <span class="text-gray-400 ml-2 mb-1">/100</span>
+                    </div>
+                    <div class="mt-4 popularity-bar">
+                        <div class="popularity-fill" style="width: 70.8%"></div>
+                    </div>
+                    <p class="mt-3 text-sm text-gray-400">Your music is quite popular!</p>
+                </div>
+                
+                <div class="card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-medium">Top Artist</h3>
+                        <span class="text-xs text-gray-400">Most played</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center mr-3">
+                            <i class="fas fa-microphone-alt text-gray-300"></i>
+                        </div>
+                        <div>
+                            <p id="top-artist" class="text-xl font-bold">Atif Aslam</p>
+                            <p class="text-sm text-gray-400">4 tracks in your top 20</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-medium">Genres</h3>
+                        <span class="text-xs text-gray-400">Distribution</span>
+                    </div>
+                    <div class="h-32">
+                        <canvas id="genreChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Navigation Tabs -->
+        <div class="mb-8 border-b border-gray-800">
+            <ul class="flex flex-wrap -mb-px">
+                <li class="mr-8">
+                    <a href="#tracks" class="nav-tab active py-4 px-2 inline-block text-white">
+                        Top Tracks
+                    </a>
+                </li>
+                <li class="mr-8">
+                    <a href="#artists" class="nav-tab py-4 px-2 inline-block text-gray-400">
+                        Artists
+                    </a>
+                </li>
+                <li class="mr-8">
+                    <a href="#genres" class="nav-tab py-4 px-2 inline-block text-gray-400">
+                        Genres
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+        <!-- Top Tracks Section -->
+        <section id="tracks-section" class="mb-16">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">Your Top Tracks</h2>
+                <div class="text-sm text-gray-400">
+                    <span class="mr-4">
+                        <i class="fas fa-calendar-alt mr-1"></i> Medium Term
+                    </span>
+                    <a href="#" class="text-white hover:text-spotify-green">
+                        <i class="fas fa-sync-alt mr-1"></i> Refresh
+                    </a>
+                </div>
+            </div>
+            
+            <div class="card p-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="text-left text-gray-400 text-sm">
+                                <th class="pl-2 pb-4 font-medium">#</th>
+                                <th class="pb-4 font-medium">TITLE</th>
+                                <th class="pb-4 font-medium">ARTIST</th>
+                                <th class="pb-4 font-medium">ALBUM</th>
+                                <th class="pb-4 font-medium text-right pr-4">POPULARITY</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tracks-table">
+                            <!-- Track items will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Genre Breakdown Section -->
+        <section id="genres-section" class="mb-16 hidden">
+            <h2 class="text-xl font-bold mb-6">Genre Breakdown</h2>
+            <div class="card p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg mb-4">Distribution</h3>
+                        <div class="h-64">
+                            <canvas id="genrePieChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg mb-4">Popular Genres</h3>
+                        <div id="genre-list" class="max-h-64 overflow-y-auto">
+                            <!-- Genre items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Artist Frequency Section -->
+        <section id="artists-section" class="mb-16 hidden">
+            <h2 class="text-xl font-bold mb-6">Artist Breakdown</h2>
+            <div class="card p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg mb-4">Most Played</h3>
+                        <div class="h-64">
+                            <canvas id="artistChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg mb-4">Artist List</h3>
+                        <div id="artist-list" class="max-h-64 overflow-y-auto">
+                            <!-- Artist items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Sample data - in a real app, this would come from your backend
+        const spotifyData = {
+            "artist_frequency": {"Anuv Jain":1,"Asees Kaur":1,"Atif Aslam":4,"Cigarettes After Sex":1,"Jasleen Royal":1,"Kushagra":1,"Maanu":1,"Mohammed Irfan":1,"Paresh Pahuja":1,"Rahat Fateh Ali Khan":1,"Sachet-Parampara":1,"Sanam":1,"Shaarib Toshi":1,"Shafqat Amanat Ali":1,"Shankar-Ehsaan-Loy":1,"Yo Yo Honey Singh":1,"Zain Zohaib":1},
+            "genre_breakdown": {"bhajan":1,"bollywood":11,"desi":9,"desi pop":3,"devotional":1,"dream pop":1,"ghazal":2,"gujarati garba":1,"gujarati pop":1,"hindi hip hop":1,"hindi indie":5,"hindi pop":12,"indian indie":4,"punjabi hip hop":1,"punjabi pop":1,"qawwali":4,"sufi":5},
+            "popularity_analysis": {"avg_popularity":70.8},
+            "top_tracks": [{"album":"Finding Her","artist":"Kushagra","artist_id":"2IKfr1JgPRXmXKAWwrABc6","duration_ms":207000,"explicit":false,"name":"Finding Her","popularity":84,"track_uri":"spotify:track:5ThyDv6aRVU8AH4vXQNldF"},{"album":"The Shaukeens (Original Motion Picture Soundtrack)","artist":"Yo Yo Honey Singh","artist_id":"7uIbLdzzSEqnX0Pkrb56cR","duration_ms":203206,"explicit":false,"name":"Manali Trance","popularity":62,"track_uri":"spotify:track:4JebLCO8mRNgLCb9iNQwNW"},{"album":"Kalyug (Original Motion Picture Soundtrack)","artist":"Atif Aslam","artist_id":"2oSONSC9zQ4UonDKnLqksx","duration_ms":333740,"explicit":false,"name":"Aadat - From \"Kalyug\"","popularity":73,"track_uri":"spotify:track:5VrLz2NUTLbPzgjuVOjxUx"},{"album":"Bhaag Milkha Bhaag (Original Motion Picture Soundtrack)","artist":"Shankar-Ehsaan-Loy","artist_id":"0L5GV6LN8SWWUWIdBbTLTZ","duration_ms":385000,"explicit":false,"name":"O Rangrez","popularity":75,"track_uri":"spotify:track:5JCDVLwteSXuwVqjCa7SwH"},{"album":"Ranjheya Ve","artist":"Zain Zohaib","artist_id":"0M4wzwZKh9SSHkOXYNvQlP","duration_ms":278474,"explicit":false,"name":"Ranjheya Ve","popularity":78,"track_uri":"spotify:track:5J9L7IbadCt0ivs9xmNrr0"},{"album":"Jo Tum Mere Ho","artist":"Anuv Jain","artist_id":"4gdMJYnopf2nEUcanAwstx","duration_ms":251813,"explicit":false,"name":"Jo Tum Mere Ho","popularity":84,"track_uri":"spotify:track:0eCajpR75pDW0r64U6hP2x"},{"album":"Cigarettes After Sex","artist":"Cigarettes After Sex","artist_id":"1QAJqy2dA3ihHBFIHRphZj","duration_ms":290146,"explicit":false,"name":"Apocalypse","popularity":90,"track_uri":"spotify:track:1oAwsWBovWRIp7qLMGPIet"},{"album":"Chalte Chalte - Mitron","artist":"Atif Aslam","artist_id":"2oSONSC9zQ4UonDKnLqksx","duration_ms":176116,"explicit":false,"name":"Chalte Chalte","popularity":47,"track_uri":"spotify:track:7sgLenUt98XvsbuPCBOmJP"},{"album":"Bol (Original Motion Picture Soundtrack)","artist":"Atif Aslam","artist_id":"2oSONSC9zQ4UonDKnLqksx","duration_ms":221986,"explicit":false,"name":"Hona Tha Pyar","popularity":75,"track_uri":"spotify:track:0KSOLEBixnBYIKNHF1VbzF"},{"album":"Sahiba","artist":"Jasleen Royal","artist_id":"74OaRjmyh0XyRZsQQQ5l7c","duration_ms":217148,"explicit":false,"name":"Sahiba","popularity":82,"track_uri":"spotify:track:4ulroyDK6rN73nVkCkWhur"},{"album":"Jhol","artist":"Maanu","artist_id":"3scNK8e4mqnP6Rb8a3lwZY","duration_ms":265817,"explicit":false,"name":"Jhol","popularity":87,"track_uri":"spotify:track:4XTgFBxBHN6var1BzAgE1m"},{"album":"Hits Of Vishal Mishra","artist":"Asees Kaur","artist_id":"1sVmXkzX2ukc6QvasrDBES","duration_ms":211673,"explicit":false,"name":"Jaan Ban Gaye - From \"Khuda Haafiz\"","popularity":65,"track_uri":"spotify:track:4sMSus4SLtPlA3iJzUuQfC"},{"album":"Patiala House","artist":"Shafqat Amanat Ali","artist_id":"5SuRAj1A9FEHj5NxS86YAm","duration_ms":342064,"explicit":false,"name":"Kyun Main Jaagoon","popularity":60,"track_uri":"spotify:track:6wsMVa2M6Ktea2UbnVoMvO"},{"album":"Dooron Dooron - Unplugged","artist":"Paresh Pahuja","artist_id":"0DHOOKfXu4aU7LsWjTdrIN","duration_ms":332495,"explicit":false,"name":"Dooron Dooron - Unplugged","popularity":60,"track_uri":"spotify:track:4PyN1rUjh0xRWqVZ1mwn7l"},{"album":"Rewind With Sanam","artist":"Sanam","artist_id":"7o7doCwqft91WC690aglWC","duration_ms":216000,"explicit":false,"name":"Ek Ladki Ko Dekha To, Pt. 1","popularity":32,"track_uri":"spotify:track:5c5SYORuI4LlPIljHXIpNs"},{"album":"Bandeya (From \"Dil Juunglee\")","artist":"Shaarib Toshi","artist_id":"0FJz7XR37hH69traaHLijA","duration_ms":184666,"explicit":false,"name":"Bandeya - From \"Dil Juunglee\"","popularity":72,"track_uri":"spotify:track:6gwnKOvdBKkTU4CQ7KpIAu"},{"album":"Pehli Dafa","artist":"Atif Aslam","artist_id":"2oSONSC9zQ4UonDKnLqksx","duration_ms":298771,"explicit":false,"name":"Pehli Dafa","popularity":77,"track_uri":"spotify:track:4Tkb7zsDmsawB7S5TpKQV1"},{"album":"Do Patti","artist":"Sachet-Parampara","artist_id":"1SyKki7JI1AZNKwgNMkn25","duration_ms":214250,"explicit":false,"name":"Maiyya","popularity":79,"track_uri":"spotify:track:5VvkNZesG4T86mUULEG5Wp"},{"album":"Sanson Ki Mala","artist":"Rahat Fateh Ali Khan","artist_id":"3OLGltG8UPIea8sA4w0yg0","duration_ms":285624,"explicit":false,"name":"Sanson Ki Mala","popularity":65,"track_uri":"spotify:track:0kT0RwW83Yl0Vrym7moHAo"},{"album":"Ultimate Love Songs - Arijit Singh","artist":"Mohammed Irfan","artist_id":"6QtJ6BVdj43aDpgjnVp2tY","duration_ms":329851,"explicit":false,"name":"Phir Mohabbat (From \"Murder 2\")","popularity":69,"track_uri":"spotify:track:4RCd3Gdtt3dNedof64hqRD"}]
+        };
+        
+        // Utility functions
+        function formatTime(ms) {
+            const minutes = Math.floor(ms / 60000);
+            const seconds = ((ms % 60000) / 1000).toFixed(0);
+            return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }
+        
+        function getTopItems(obj, count = 5) {
+            return Object.entries(obj)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, count);
+        }
+        
+        // Initialize the charts and UI elements
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set user name (would be fetched from API in a real app)
+            document.getElementById('user-name').textContent = 'Music Lover';
+            
+            // Populate tracks table
+            const tracksTable = document.getElementById('tracks-table');
+            spotifyData.top_tracks.forEach((track, index) => {
+                const row = document.createElement('tr');
+                row.className = 'track-item hover:bg-opacity-10 hover:bg-white';
+                row.innerHTML = `
+                    <td class="pl-4 py-3 text-gray-400">${index + 1}</td>
+                    <td class="py-3">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 bg-gray-800 flex-shrink-0 mr-3"></div>
+                            <div>
+                                <p class="font-medium">${track.name}</p>
+                                <p class="text-xs text-gray-400">${track.album}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3">${track.artist}</td>
+                    <td class="py-3 text-gray-400">${formatTime(track.duration_ms)}</td>
+                    <td class="py-3 pr-4 text-right">
+                        <div class="flex items-center justify-end">
+                            <span class="mr-2">${track.popularity}</span>
+                            <div class="w-16 popularity-bar">
+                                <div class="popularity-fill" style="width: ${track.popularity}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                tracksTable.appendChild(row);
+            });
+            
+            // Populate artist list
+            const artistList = document.getElementById('artist-list');
+            const topArtists = getTopItems(spotifyData.artist_frequency);
+            topArtists.forEach((artist) => {
+                const artistItem = document.createElement('div');
+                artistItem.className = 'flex justify-between items-center py-2 border-b border-gray-800';
+                artistItem.innerHTML = `
+                    <div class="flex items-center">
+                        <div class="w-8 h-8 bg-gray-800 rounded-full mr-3"></div>
+                        <span>${artist[0]}</span>
+                    </div>
+                    <span class="text-gray-400">${artist[1]} tracks</span>
+                `;
+                artistList.appendChild(artistItem);
+            });
+            
+            // Populate genre list
+            const genreList = document.getElementById('genre-list');
+            const topGenres = getTopItems(spotifyData.genre_breakdown, 10);
+            topGenres.forEach((genre) => {
+                const genreItem = document.createElement('div');
+                genreItem.className = 'flex justify-between items-center py-2 border-b border-gray-800';
+                genreItem.innerHTML = `
+                    <span>${genre[0]}</span>
+                    <span class="text-gray-400">${genre[1]} tracks</span>
+                `;
+                genreList.appendChild(genreItem);
+            });
+            
+            // Initialize genre chart in the dashboard
+            const genreCtx = document.getElementById('genreChart').getContext('2d');
+            const topGenresForChart = getTopItems(spotifyData.genre_breakdown, 5);
+            new Chart(genreCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: topGenresForChart.map(g => g[0]),
+                    datasets: [{
+                        data: topGenresForChart.map(g => g[1]),
+                        backgroundColor: [
+                            '#1DB954', // Spotify green
+                            '#1ED760',
+                            '#4EE075',
+                            '#6FE692',
+                            '#93EBAD'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Initialize genre pie chart
+            const genrePieCtx = document.getElementById('genrePieChart').getContext('2d');
+            const topGenresForPie = getTopItems(spotifyData.genre_breakdown, 8);
+            
+            // Calculate 'Other' category
+            const otherGenresCount = Object.values(spotifyData.genre_breakdown)
+                .reduce((a, b) => a + b, 0) - topGenresForPie.map(g => g[1])
+                .reduce((a, b) => a + b, 0);
+            
+            const pieLabels = [...topGenresForPie.map(g => g[0])];
+            const pieData = [...topGenresForPie.map(g => g[1])];
+            
+            if (otherGenresCount > 0) {
+                pieLabels.push('Other');
+                pieData.push(otherGenresCount);
+            }
+            
+            new Chart(genrePieCtx, {
+                type: 'pie',
+                data: {
+                    labels: pieLabels,
+                    datasets: [{
+                        data: pieData,
+                        backgroundColor: [
+                            '#1DB954', // Spotify green
+                            '#1ED760',
+                            '#4EE075', 
+                            '#6FE692',
+                            '#93EBAD',
+                            '#B6F0C8',
+                            '#D8F6E3',
+                            '#EBFBF1',
+                            '#C0C0C0' // Silver for 'Other'
+                        ],
+                        borderWidth: 1,
+                        borderColor: '#121212'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: 'white',
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Initialize artist chart
+            const artistCtx = document.getElementById('artistChart').getContext('2d');
+            new Chart(artistCtx, {
+                type: 'bar',
+                data: {
+                    labels: topArtists.map(a => a[0]),
+                    datasets: [{
+                        label: 'Number of Tracks',
+                        data: topArtists.map(a => a[1]),
+                        backgroundColor: '#1DB954',
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: 'white',
+                                stepSize: 1
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: 'white'
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Tab navigation
+            const tabs = document.querySelectorAll('.nav-tab');
+            const sections = {
+                '#tracks': document.getElementById('tracks-section'),
+                '#artists': document.getElementById('artists-section'),
+                '#genres': document.getElementById('genres-section')
+            };
+            
+            tabs.forEach(tab => {
+                tab.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    
+                    // Remove active class from all tabs
+                    tabs.forEach(t => t.classList.remove('active'));
+                    
+                    // Add active class to clicked tab
+                    tab.classList.add('active');
+                    
+                    // Hide all sections
+                    Object.values(sections).forEach(section => {
+                        section.classList.add('hidden');
+                    });
+                    
+                    // Show the corresponding section
+                    const href = tab.getAttribute('href');
+                    sections[href].classList.remove('hidden');
+                });
+            });
+        });
+    </script>
+</body>
+</html>
